@@ -656,7 +656,7 @@ void PlasmaView::paintContent (juce::Graphics& g)
 
     // scale (a label is skipped when it would touch the previous one)
     g.setColour (colour::scale);
-    const float fs = 10.5f * s;
+    const float fs = juce::jmax (9.5f, 10.5f * s);   // never smaller than 9.5 px
     g.setFont (fonts.regularF (fs));
     float lastY = -1000.0f;
     for (auto v : m.labels)
@@ -673,7 +673,7 @@ void PlasmaView::paintContent (juce::Graphics& g)
     {
         const bool none = v < m.min - 0.05f;
         const auto text = none ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")) : minusText (v, 1);
-        g.setFont (fonts.mediumF (juce::jmin (21.0f * s, r.getWidth() * 0.36f)));
+        g.setFont (fonts.mediumF (juce::jmin (juce::jmax (14.0f, 21.0f * s), r.getWidth() * 0.36f)));
         g.setColour (colour::orange.withAlpha (0.25f));
         g.drawText (text, r.translated (0, 0.5f * s), juce::Justification::centred, false);
         g.setColour (colour::orangeHi);
