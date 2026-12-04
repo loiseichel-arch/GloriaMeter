@@ -85,11 +85,11 @@ namespace dial
 constexpr float cardW = 480, cardH = 281, pad = 12, gap = 16, bezel = 10, baseW = 1024, baseH = 305;
 constexpr float pivotX = 960, pivotY = 1400;
 
-juce::Rectangle<float> card (int i) { return { pad + (float) i * (cardW + gap), pad, cardW, cardH }; }
-juce::Rectangle<float> face (int i) { return card (i).reduced (bezel); }
+static juce::Rectangle<float> card (int i) { return { pad + (float) i * (cardW + gap), pad, cardW, cardH }; }
+static juce::Rectangle<float> face (int i) { return card (i).reduced (bezel); }
 
 // SVG viewBox "80 60 1760 1000", preserveAspectRatio slice, into the face.
-juce::AffineTransform svgToBase (juce::Rectangle<float> f)
+static juce::AffineTransform svgToBase (juce::Rectangle<float> f)
 {
     const float sc = juce::jmax (f.getWidth() / 1760.0f, f.getHeight() / 1000.0f);
     const float tx = f.getX() - 80.0f * sc + (f.getWidth() - 1760.0f * sc) * 0.5f;
@@ -100,7 +100,7 @@ juce::AffineTransform svgToBase (juce::Rectangle<float> f)
 // VU value -> needle angle from vertical (degrees), from the face's scale.
 const float pts[][2] = { { -20, -40 }, { -10, -27.5f }, { -7, -20 }, { -5, -12.5f }, { -3, -4.2f }, { -2, 1.7f },
                          { -1, 7.5f }, { 0, 15 }, { 1, 22.5f }, { 2, 30 }, { 3, 39.2f } };
-float angleFor (float vu)
+static float angleFor (float vu)
 {
     if (vu <= -20.0f) return juce::jmax (-44.0f, -40.0f - (-20.0f - vu) * 0.4f);   // rests on the left pin
     if (vu >= 3.0f)   return juce::jmin (44.0f, 39.2f + (vu - 3.0f) * 7.0f);        // and on the right one
@@ -111,14 +111,14 @@ float angleFor (float vu)
 }
 
 struct Tick { float x1, y1, x2, y2; };
-const Tick major[] = { { 220.8f, 519.0f, 188.7f, 480.7f }, { 429.0f, 379.9f, 405.9f, 335.6f }, { 566.7f, 319.4f, 549.6f, 272.4f },
+const Tick majorTicks[] = { { 220.8f, 519.0f, 188.7f, 480.7f }, { 429.0f, 379.9f, 405.9f, 335.6f }, { 566.7f, 319.4f, 549.6f, 272.4f },
                        { 711.1f, 277.3f, 700.3f, 228.4f }, { 876.4f, 253.0f, 872.8f, 203.2f }, { 993.4f, 250.5f, 994.9f, 200.5f },
                        { 1110.1f, 259.8f, 1116.6f, 210.3f }, { 1257.6f, 289.2f, 1270.6f, 240.9f } };
-const Tick majorRed[] = { { 1400.1f, 337.5f, 1419.2f, 291.3f }, { 1535.0f, 404.1f, 1560.0f, 360.8f }, { 1686.3f, 508.4f, 1717.9f, 469.6f } };
-const Tick minor[] = { { 328.1f, 439.2f, 313.8f, 417.5f }, { 504.5f, 344.1f, 494.2f, 320.2f }, { 638.2f, 295.9f, 630.9f, 271.0f },
+const Tick majorRedTicks[] = { { 1400.1f, 337.5f, 1419.2f, 291.3f }, { 1535.0f, 404.1f, 1560.0f, 360.8f }, { 1686.3f, 508.4f, 1717.9f, 469.6f } };
+const Tick minorTicks[] = { { 328.1f, 439.2f, 313.8f, 417.5f }, { 504.5f, 344.1f, 494.2f, 320.2f }, { 638.2f, 295.9f, 630.9f, 271.0f },
                        { 793.3f, 262.1f, 789.6f, 236.4f }, { 934.9f, 250.3f, 934.3f, 224.3f }, { 1051.9f, 253.7f, 1054.0f, 227.8f },
                        { 1184.4f, 272.1f, 1189.4f, 246.6f } };
-const Tick minorRed[] = { { 1329.7f, 311.0f, 1338.0f, 286.4f }, { 1468.6f, 368.6f, 1480.1f, 345.3f }, { 1612.7f, 453.2f, 1627.5f, 431.8f } };
+const Tick minorRedTicks[] = { { 1329.7f, 311.0f, 1338.0f, 286.4f }, { 1468.6f, 368.6f, 1480.1f, 345.3f }, { 1612.7f, 453.2f, 1627.5f, 431.8f } };
 const Tick pctTicks[] = { { 252.9f, 557.4f, 264.5f, 571.1f }, { 477.8f, 411.3f, 485.7f, 427.5f }, { 693.9f, 332.7f, 698.2f, 350.1f },
                           { 864.1f, 304.2f, 865.7f, 322.1f }, { 1046.3f, 303.4f, 1044.9f, 321.3f }, { 1244.7f, 337.5f, 1240.0f, 354.9f } };
 
@@ -157,7 +157,7 @@ inline float fbm (float x, float y, int seed)
     return s / norm;
 }
 
-void fillEllipticalGradient (juce::Graphics& g, float cx, float cy, float rx, float ry,
+static void fillEllipticalGradient (juce::Graphics& g, float cx, float cy, float rx, float ry,
                              std::initializer_list<std::pair<float, juce::Colour>> stops)
 {
     juce::Graphics::ScopedSaveState s (g);
@@ -284,10 +284,10 @@ void DialsView::renderBack (float pix)
                 g.setColour (c);
                 for (int k = 0; k < n; ++k) g.drawLine (t[k].x1, t[k].y1, t[k].x2, t[k].y2, w);
             };
-            ticks (major, 8, colour::ink, 5.0f);
-            ticks (majorRed, 3, colour::red, 5.0f);
-            ticks (minor, 7, colour::ink, 3.0f);
-            ticks (minorRed, 3, colour::red, 3.0f);
+            ticks (majorTicks, 8, colour::ink, 5.0f);
+            ticks (majorRedTicks, 3, colour::red, 5.0f);
+            ticks (minorTicks, 7, colour::ink, 3.0f);
+            ticks (minorRedTicks, 3, colour::red, 3.0f);
             ticks (pctTicks, 6, colour::ink, 2.5f);
             auto text = [&g] (const dial::Label& l, const juce::Font& f, juce::Colour c)
             {
@@ -405,7 +405,7 @@ struct ModeScale
     const char* unit;
 };
 
-const ModeScale& scaleFor (int mode)
+static const ModeScale& scaleFor (int mode)
 {
     static const ModeScale peak { -60, 0, -20, 0.4f, -3, { 0, -3, -6, -10, -20, -30, -40, -60 }, "dBFS" };
     static const ModeScale rms  { -60, 0, -20, 0.4f, -6, { 0, -3, -6, -10, -20, -30, -40, -60 }, "dBFS" };
@@ -414,7 +414,7 @@ const ModeScale& scaleFor (int mode)
     switch (mode) { case params::peak: return peak; case params::rms: return rms; case params::lufs: return lufs; default: return vu; }
 }
 
-float frac (const ModeScale& m, float v)
+static float frac (const ModeScale& m, float v)
 {
     v = juce::jlimit (m.min, m.max, v);
     return v >= m.knee ? m.kf + (1 - m.kf) * (v - m.knee) / (m.max - m.knee)
