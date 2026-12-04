@@ -143,12 +143,14 @@ int main (int argc, char** argv)
     shoot<DialsView>  (p, dir, "dials.png", 1024, 305);
     shoot<DialsView>  (p, dir, "dials_big.png", 2048, 610);
     shoot<DialsView>  (p, dir, "dials_small.png", 400, 119);
+    check ("default plasma mode is Peak", GloriaMeterProcessor().mode(), (double) params::peak, 0.0);
+    shoot<PlasmaView> (p, dir, "plasma_peak_thin.png", 130, 900);
+    shoot<PlasmaView> (p, dir, "plasma_peak.png", 220, 520);
     params::setParam (p.apvts.getParameter (params::id::mode), (float) params::vu);
-    shoot<PlasmaView> (p, dir, "plasma_vu.png", 280, 390);
-    params::setParam (p.apvts.getParameter (params::id::mode), (float) params::peak);
-    shoot<PlasmaView> (p, dir, "plasma_peak.png", 280, 390);
+    shoot<PlasmaView> (p, dir, "plasma_vu.png", 280, 600);
     params::setParam (p.apvts.getParameter (params::id::mode), (float) params::lufs);
-    shoot<PlasmaView> (p, dir, "plasma_lufs.png", 560, 780);
+    shoot<PlasmaView> (p, dir, "plasma_lufs.png", 200, 600);
+    shoot<PlasmaView> (p, dir, "plasma_lufs_wide.png", 600, 300);
     shoot<PhaseView>  (p, dir, "phase.png", 320, 400);
     shoot<PhaseView>  (p, dir, "phase_wide.png", 600, 400);   // letterboxed
     {

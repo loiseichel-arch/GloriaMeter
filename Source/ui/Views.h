@@ -25,7 +25,9 @@ public:
     void mouseExit (const juce::MouseEvent&) override;
 
 protected:
-    // In base coordinates.
+    // false: the view lays itself out for any window shape (no scaling as a picture)
+    virtual bool fixedAspect() const { return true; }
+    // In base coordinates (component coordinates when fixedAspect() is false).
     virtual void paintContent (juce::Graphics&) = 0;
     virtual void clicked (juce::Point<float>, const juce::MouseEvent&) {}
     virtual void hovered (juce::Point<float>) {}
@@ -71,14 +73,21 @@ public:
     explicit PlasmaView (GloriaMeterProcessor&);
 
 private:
+    bool fixedAspect() const override { return false; }
     void paintContent (juce::Graphics&) override;
     void clicked (juce::Point<float>, const juce::MouseEvent&) override;
     void hovered (juce::Point<float>) override;
     void frame() override;
 
-    juce::Rectangle<float> pillRect (int i) const;
+    struct Layout
+    {
+        float s = 1, colX[2] {}, colW = 60, scaleX = 0, scaleW = 44, ledY = 0, ledH = 9, colTop = 0, colH = 100, readY = 0, intY = 0;
+        bool allPills = true;
+        std::array<juce::Rectangle<float>, 4> pills;
+        juce::Rectangle<float> reset;
+    };
+    Layout layout() const;
     juce::Rectangle<float> ledRect (int ch) const;
-    juce::Rectangle<float> resetRect() const;
 
     struct Col { float value = -200.0f, hold = -200.0f, holdTime = 0.0f, shown = -200.0f; };
     std::array<Col, 2> cols;

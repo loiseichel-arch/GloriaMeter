@@ -19,12 +19,14 @@ ScaledView::ScaledView (GloriaMeterProcessor& p, float baseW, float baseH, juce:
 juce::Rectangle<float> ScaledView::contentArea() const
 {
     const auto b = getLocalBounds().toFloat();
+    if (! fixedAspect()) return b;
     const float s = juce::jmin (b.getWidth() / bw, b.getHeight() / bh);
     return juce::Rectangle<float> (bw * s, bh * s).withCentre (b.getCentre());
 }
 
 juce::AffineTransform ScaledView::baseToComponent() const
 {
+    if (! fixedAspect()) return {};
     const auto a = contentArea();
     return juce::AffineTransform::scale (a.getWidth() / bw).translated (a.getX(), a.getY());
 }
@@ -260,7 +262,7 @@ void DialsView::renderBack (float pix)
     {
         juce::Graphics g (back);
         g.addTransform (juce::AffineTransform::scale (pix));
-        const auto big = fonts.regularF (38.0f), small = fonts.regularF (22.0f);
+        const auto big = fonts.mediumF (44.0f), small = fonts.mediumF (25.0f);
         for (int i = 0; i < 2; ++i)
         {
             juce::Graphics::ScopedSaveState s (g);
@@ -268,7 +270,11 @@ void DialsView::renderBack (float pix)
             g.reduceClipRegion (fp);
             g.addTransform (svgToBase (face (i)));
 
-            g.beginTransparencyLayer (0.88f);
+            // Backlight behind the scale: the print reads clearly (much more
+            // contrast than the wallpaper, asked for by Loïs on 04/12).
+            fillEllipticalGradient (g, 960.0f, 330.0f, 1050.0f, 420.0f,
+                { { 0.0f, juce::Colour (0x66F2CF8A) }, { 0.6f, juce::Colour (0x26F2CF8A) }, { 1.0f, juce::Colour (0x00F2CF8A) } });
+            const auto ink = juce::Colour (0xff140C04), red = juce::Colour (0xffA8240F);
             auto arc = [&g] (float r, float a0, float a1, juce::Colour c, float w)
             {
                 juce::Path p;
@@ -276,19 +282,19 @@ void DialsView::renderBack (float pix)
                 g.setColour (c);
                 g.strokePath (p, juce::PathStrokeType (w));
             };
-            arc (1150.0f, -40.0f, 15.0f, colour::ink, 4.0f);
-            arc (1162.0f, 15.0f, 39.16f, colour::red, 16.0f);
-            arc (1100.0f, -40.0f, 15.0f, colour::ink, 2.0f);
+            arc (1150.0f, -40.0f, 15.0f, ink, 7.0f);
+            arc (1163.0f, 15.0f, 39.16f, red, 20.0f);
+            arc (1100.0f, -40.0f, 15.0f, ink, 3.5f);
             auto ticks = [&g] (const dial::Tick* t, int n, juce::Colour c, float w)
             {
                 g.setColour (c);
                 for (int k = 0; k < n; ++k) g.drawLine (t[k].x1, t[k].y1, t[k].x2, t[k].y2, w);
             };
-            ticks (majorTicks, 8, colour::ink, 5.0f);
-            ticks (majorRedTicks, 3, colour::red, 5.0f);
-            ticks (minorTicks, 7, colour::ink, 3.0f);
-            ticks (minorRedTicks, 3, colour::red, 3.0f);
-            ticks (pctTicks, 6, colour::ink, 2.5f);
+            ticks (majorTicks, 8, ink, 8.0f);
+            ticks (majorRedTicks, 3, red, 8.0f);
+            ticks (minorTicks, 7, ink, 5.0f);
+            ticks (minorRedTicks, 3, red, 5.0f);
+            ticks (pctTicks, 6, ink, 4.0f);
             auto text = [&g] (const dial::Label& l, const juce::Font& f, juce::Colour c)
             {
                 juce::Graphics::ScopedSaveState t (g);
@@ -296,9 +302,8 @@ void DialsView::renderBack (float pix)
                 g.setColour (c);
                 drawCentredBaseline (g, f, juce::String (juce::CharPointer_UTF8 (l.text)), l.x, l.y);
             };
-            for (auto& l : labels)    text (l, big, l.red ? colour::red : colour::ink);
-            for (auto& l : pctLabels) text (l, small, colour::ink);
-            g.endTransparencyLayer();
+            for (auto& l : labels)    text (l, big, l.red ? red : ink);
+            for (auto& l : pctLabels) text (l, small, ink);
 
             g.beginTransparencyLayer (0.9f);
             {
@@ -328,7 +333,7 @@ void DialsView::renderFront (juce::Graphics& g)
             g.reduceClipRegion (fp);
             g.addTransform (svgToBase (face (i)));
             fillEllipticalGradient (g, 960.0f, 669.6f, 1497.6f, 842.4f,
-                { { 0.0f, juce::Colour (0x001E1206) }, { 0.5f, juce::Colour (0x001E1206) }, { 1.0f, juce::Colour (0xe60E0803) } });
+                { { 0.0f, juce::Colour (0x001E1206) }, { 0.5f, juce::Colour (0x001E1206) }, { 1.0f, juce::Colour (0xb30E0803) } });   // vignette a bit lighter than the wallpaper's (0.9)
 
             juce::Path glass;
             glass.startNewSubPath (0, 0); glass.lineTo (1920, 0); glass.lineTo (1920, 260);
@@ -393,11 +398,6 @@ void DialsView::paint (juce::Graphics& g)
 // Plasma
 namespace plasma
 {
-constexpr float baseW = 280, baseH = 390;
-constexpr float colX[] = { 20.0f, 180.0f }, colW = 80, scaleX = 110, scaleW = 60;
-constexpr float colY = 76, colH = 206;
-constexpr int segments = 48;
-
 struct ModeScale
 {
     float min, max, knee, kf, red;
@@ -409,7 +409,7 @@ static const ModeScale& scaleFor (int mode)
 {
     static const ModeScale peak { -60, 0, -20, 0.4f, -3, { 0, -3, -6, -10, -20, -30, -40, -60 }, "dBFS" };
     static const ModeScale rms  { -60, 0, -20, 0.4f, -6, { 0, -3, -6, -10, -20, -30, -40, -60 }, "dBFS" };
-    static const ModeScale vu   { -20, 3, -10, 0.25f, 0, { 3, 1, 0, -1, -3, -5, -7, -10, -20 }, "VU" };
+    static const ModeScale vu   { -20, 3, -10, 0.25f, 0, { 3, 2, 1, 0, -1, -2, -3, -5, -7, -10, -20 }, "VU" };
     static const ModeScale lufs { -60, 0, -30, 0.25f, -6, { 0, -6, -9, -14, -18, -23, -30, -60 }, "LUFS" };
     switch (mode) { case params::peak: return peak; case params::rms: return rms; case params::lufs: return lufs; default: return vu; }
 }
@@ -422,48 +422,111 @@ static float frac (const ModeScale& m, float v)
 }
 } // namespace plasma
 
+// The plasma is not scaled as a picture: its window can be any shape (tall and
+// thin on the side of a screen). Text and widths follow the width; the
+// columns take all the height, with more segments the taller they are.
 PlasmaView::PlasmaView (GloriaMeterProcessor& p)
-    : ScaledView (p, plasma::baseW, plasma::baseH, juce::Colour (0xff070402))
+    : ScaledView (p, 200.0f, 480.0f, juce::Colour (0xff070402))
 {
 }
 
-juce::Rectangle<float> PlasmaView::pillRect (int i) const
+PlasmaView::Layout PlasmaView::layout() const
 {
-    const auto f = fonts.regularF (12.0f);
+    Layout L;
+    const float W = (float) getWidth(), H = (float) getHeight();
+    const float s = juce::jlimit (0.6f, 8.0f, juce::jmin (W / 170.0f, H / 300.0f));   // text stays readable when thin
+    L.s = s;
+    const float m = 10.0f * s, gap = 8.0f * s, scaleW = 44.0f * s;
+    L.colW = juce::jmax (8.0f, (W - 2 * m - 2 * gap - scaleW) * 0.5f);
+    L.colX[0] = m;
+    L.scaleX = m + L.colW + gap;
+    L.scaleW = scaleW;
+    L.colX[1] = L.scaleX + scaleW + gap;
+
+    // mode pills: all four if they fit, else one pill that opens a menu
+    const auto f = fonts.regularF (12.0f * s);
     const auto names = params::modeNames();
-    float total = -6.0f;
-    for (auto& n : names) total += pillWidth (n, f, 10.0f) + 6.0f;
-    float x = (plasma::baseW - total) * 0.5f;
-    for (int k = 0; k < i; ++k) x += pillWidth (names[k], f, 10.0f) + 6.0f;
-    return { x, 14.0f, pillWidth (names[i], f, 10.0f), 28.0f };
+    float total = -6.0f * s;
+    for (auto& n : names) total += pillWidth (n, f, 10.0f * s) + 6.0f * s;
+    L.allPills = total <= W - 2 * m;
+    if (L.allPills)
+    {
+        float x = (W - total) * 0.5f;
+        for (int i = 0; i < 4; ++i)
+        {
+            const float w = pillWidth (names[i], f, 10.0f * s);
+            L.pills[(size_t) i] = { x, 10.0f * s, w, 26.0f * s };
+            x += w + 6.0f * s;
+        }
+    }
+    else
+    {
+        const float w = juce::jmin (W - 2 * m, pillWidth ("LUFS  v", f, 12.0f * s));
+        L.pills[0] = { (W - w) * 0.5f, 10.0f * s, w, 26.0f * s };
+    }
+
+    L.ledY = 46.0f * s;
+    L.ledH = 9.0f * s;
+    L.colTop = 64.0f * s;
+    const bool lufs = proc.mode() == params::lufs;
+    L.readY = 0;
+    const float bottom = (lufs ? 30.0f + 12.0f + 34.0f : 30.0f) * s + 8.0f * s;
+    L.colH = juce::jmax (40.0f, H - L.colTop - bottom - 6.0f * s);
+    L.readY = L.colTop + L.colH + 6.0f * s;
+    L.intY = L.readY + 42.0f * s;
+    L.reset = { W - m - 46.0f * s, L.intY + 4.0f * s, 46.0f * s, 22.0f * s };
+    return L;
 }
 
-juce::Rectangle<float> PlasmaView::ledRect (int ch) const { return { plasma::colX[ch], 54.0f, plasma::colW, 12.0f }; }
-juce::Rectangle<float> PlasmaView::resetRect() const      { return { 206.0f, 346.0f, 54.0f, 24.0f }; }
+juce::Rectangle<float> PlasmaView::ledRect (int ch) const
+{
+    const auto L = layout();
+    return { L.colX[ch], L.ledY, L.colW, L.ledH };
+}
 
 void PlasmaView::clicked (juce::Point<float> p, const juce::MouseEvent&)
 {
-    for (int i = 0; i < 4; ++i)
-        if (pillRect (i).contains (p))
-        {
-            params::setParam (proc.apvts.getParameter (params::id::mode), (float) i);
-            return;
-        }
+    const auto L = layout();
+    if (L.allPills)
+    {
+        for (int i = 0; i < 4; ++i)
+            if (L.pills[(size_t) i].contains (p))
+            {
+                params::setParam (proc.apvts.getParameter (params::id::mode), (float) i);
+                return;
+            }
+    }
+    else if (L.pills[0].contains (p))
+    {
+        juce::PopupMenu menu;
+        const auto names = params::modeNames();
+        for (int i = 0; i < 4; ++i) menu.addItem (i + 1, names[i], true, proc.mode() == i);
+        juce::Component::SafePointer<PlasmaView> safe (this);
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                                .withTargetScreenArea (localAreaToGlobal (L.pills[0].toNearestInt())),
+                            [safe] (int r)
+                            {
+                                if (safe != nullptr && r > 0)
+                                    params::setParam (safe->proc.apvts.getParameter (params::id::mode), (float) (r - 1));
+                            });
+        return;
+    }
     for (int c = 0; c < 2; ++c)
         if (ledRect (c).expanded (4.0f).contains (p))
         {
             proc.engine.out[(size_t) c].clip.store (false);
             return;
         }
-    if (proc.mode() == params::lufs && resetRect().contains (p))
+    if (proc.mode() == params::lufs && L.reset.contains (p))
         proc.engine.requestLoudnessReset();
 }
 
 void PlasmaView::hovered (juce::Point<float> p)
 {
+    const auto L = layout();
     int h = -1;
-    for (int i = 0; i < 4; ++i) if (pillRect (i).contains (p)) h = i;
-    if (proc.mode() == params::lufs && resetRect().contains (p)) h = 10;
+    for (int i = 0; i < (L.allPills ? 4 : 1); ++i) if (L.pills[(size_t) i].contains (p)) h = i;
+    if (proc.mode() == params::lufs && L.reset.contains (p)) h = 10;
     const bool hand = h >= 0 || ledRect (0).expanded (4).contains (p) || ledRect (1).expanded (4).contains (p);
     setMouseCursor (hand ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
     hover = h;
@@ -524,65 +587,85 @@ void PlasmaView::paintContent (juce::Graphics& g)
     using namespace plasma;
     const int mode = proc.mode();
     const auto& m = scaleFor (mode);
+    const auto L = layout();
+    const float s = L.s, W = (float) getWidth(), H = (float) getHeight();
 
-    g.setGradientFill (juce::ColourGradient::vertical (juce::Colour (0xff120B05), 0, juce::Colour (0xff070402), baseH));
-    g.fillRect (0.0f, 0.0f, baseW, baseH);
+    g.setGradientFill (juce::ColourGradient::vertical (juce::Colour (0xff120B05), 0, juce::Colour (0xff070402), H));
+    g.fillRect (0.0f, 0.0f, W, H);
 
-    // mode pills
+    // mode
     const auto names = params::modeNames();
-    for (int i = 0; i < 4; ++i)
-        drawPill (g, pillRect (i), names[i], i == mode, hover == i, fonts.regularF (12.0f));
+    if (L.allPills)
+        for (int i = 0; i < 4; ++i)
+            drawPill (g, L.pills[(size_t) i], names[i], i == mode, hover == i, fonts.regularF (12.0f * s));
+    else
+    {
+        drawPill (g, L.pills[0], names[mode], true, hover == 0, fonts.regularF (12.0f * s));
+        const auto r = L.pills[0];
+        juce::Path tri;
+        const float tx = r.getRight() - 11.0f * s, ty = r.getCentreY();
+        tri.addTriangle (tx - 3.5f * s, ty - 2.0f * s, tx + 3.5f * s, ty - 2.0f * s, tx, ty + 2.5f * s);
+        g.setColour (colour::orangeHi);
+        g.fillPath (tri);
+    }
 
     // clip LEDs
     for (int c = 0; c < 2; ++c)
     {
         const bool on = proc.engine.out[(size_t) c].clip.load();
-        const auto r = ledRect (c);
+        const juce::Rectangle<float> r (L.colX[c], L.ledY, L.colW, L.ledH);
         if (on)
         {
             g.setColour (colour::clipOn.withAlpha (0.25f));
-            g.fillRoundedRectangle (r.expanded (4.0f), 6.0f);
+            g.fillRoundedRectangle (r.expanded (4.0f * s), 6.0f * s);
         }
         g.setColour (on ? colour::clipOn : colour::clipOff);
-        g.fillRoundedRectangle (r, 3.0f);
+        g.fillRoundedRectangle (r, 3.0f * s);
     }
     g.setColour (colour::muted);
-    g.setFont (fonts.regularF (10.0f));
-    g.drawText ("CLIP", juce::Rectangle<float> (scaleX, 54.0f, scaleW, 12.0f), juce::Justification::centred, false);
+    g.setFont (fonts.regularF (9.5f * s));
+    g.drawText ("CLIP", juce::Rectangle<float> (L.scaleX, L.ledY - 3.0f * s, L.scaleW, L.ledH + 6.0f * s), juce::Justification::centred, false);
 
-    // columns
-    const float segH = (colH - (segments - 1)) / (float) segments;
+    // columns: as many segments as the height allows (about one per 4.5 px)
+    const int segments = juce::jlimit (24, 160, juce::roundToInt (L.colH / 4.5f));
+    const float segGap = juce::jmax (1.0f, 0.8f * s);
+    const float segH = (L.colH - (segments - 1) * segGap) / (float) segments;
     const float fRed = frac (m, m.red);
     for (int c = 0; c < 2; ++c)
     {
         const auto& col = cols[(size_t) c];
         const float f = col.value > -199.0f ? frac (m, col.value) : 0.0f;
         const int hi = col.hold > m.min ? juce::jmin (segments - 1, (int) (frac (m, col.hold) * segments)) : -1;
-        for (int s = 0; s < segments; ++s)
+        for (int k = 0; k < segments; ++k)
         {
-            const float sf = (s + 0.5f) / segments;
-            const bool red = sf >= fRed, lit = (col.value > m.min && f >= sf) || s == hi;
-            const juce::Rectangle<float> r (colX[c], colY + colH - (s + 1) * (segH + 1.0f) + 1.0f, colW, segH);
+            const float sf = (k + 0.5f) / segments;
+            const bool red = sf >= fRed, lit = (col.value > m.min && f >= sf) || k == hi;
+            const juce::Rectangle<float> r (L.colX[c], L.colTop + L.colH - (k + 1) * (segH + segGap) + segGap, L.colW, segH);
             if (lit)
             {
                 const auto glowC = red ? colour::hot : colour::orange;
                 g.setColour (glowC.withAlpha (0.16f));
-                g.fillRoundedRectangle (r.expanded (3.0f, 2.5f), 3.0f);
+                g.fillRoundedRectangle (r.expanded (3.0f * s, 2.5f * s), 3.0f * s);
                 g.setColour (glowC);
             }
             else
                 g.setColour (red ? colour::offHot : colour::offOrange);
-            g.fillRoundedRectangle (r, 1.0f);
+            g.fillRoundedRectangle (r, juce::jmin (1.0f * s, segH * 0.4f));
         }
     }
 
-    // scale
+    // scale (a label is skipped when it would touch the previous one)
     g.setColour (colour::scale);
-    g.setFont (fonts.regularF (10.5f));
+    const float fs = 10.5f * s;
+    g.setFont (fonts.regularF (fs));
+    float lastY = -1000.0f;
     for (auto v : m.labels)
     {
-        const float y = colY + colH - frac (m, v) * colH;
-        g.drawText (signedText (v, 0), juce::Rectangle<float> (scaleX, y - 7.0f, scaleW, 14.0f), juce::Justification::centred, false);
+        const float y = L.colTop + L.colH - frac (m, v) * L.colH;
+        if (std::abs (y - lastY) < fs * 1.05f) continue;
+        lastY = y;
+        g.drawText (signedText (v, 0), juce::Rectangle<float> (L.scaleX - 4.0f * s, y - fs * 0.7f, L.scaleW + 8.0f * s, fs * 1.4f),
+                    juce::Justification::centred, false);
     }
 
     // readouts
@@ -590,36 +673,33 @@ void PlasmaView::paintContent (juce::Graphics& g)
     {
         const bool none = v < m.min - 0.05f;
         const auto text = none ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")) : minusText (v, 1);
-        g.setFont (fonts.mediumF (21.0f));
+        g.setFont (fonts.mediumF (juce::jmin (21.0f * s, r.getWidth() * 0.36f)));
         g.setColour (colour::orange.withAlpha (0.25f));
-        g.drawText (text, r.translated (0, 0.5f), juce::Justification::centred, false);
+        g.drawText (text, r.translated (0, 0.5f * s), juce::Justification::centred, false);
         g.setColour (colour::orangeHi);
         g.drawText (text, r, juce::Justification::centred, false);
     };
-    readout (cols[0].shown, { colX[0] - 6.0f, 290.0f, colW + 12.0f, 30.0f });
-    readout (cols[1].shown, { colX[1] - 6.0f, 290.0f, colW + 12.0f, 30.0f });
+    readout (cols[0].shown, { L.colX[0] - 6.0f * s, L.readY, L.colW + 12.0f * s, 30.0f * s });
+    readout (cols[1].shown, { L.colX[1] - 6.0f * s, L.readY, L.colW + 12.0f * s, 30.0f * s });
     g.setColour (colour::muted);
-    g.setFont (fonts.regularF (10.0f));
-    g.drawText (m.unit, juce::Rectangle<float> (scaleX, 290.0f, scaleW, 30.0f), juce::Justification::centred, false);
+    g.setFont (fonts.regularF (9.5f * s));
+    g.drawText (m.unit, juce::Rectangle<float> (L.scaleX - 4.0f * s, L.readY, L.scaleW + 8.0f * s, 30.0f * s), juce::Justification::centred, false);
 
     if (mode == params::lufs)
     {
-        g.setFont (fonts.regularF (9.0f));
-        g.drawText ("MOMENTARY",  juce::Rectangle<float> (colX[0] - 10.0f, 320.0f, colW + 20.0f, 12.0f), juce::Justification::centred, false);
-        g.drawText ("SHORT-TERM", juce::Rectangle<float> (colX[1] - 10.0f, 320.0f, colW + 20.0f, 12.0f), juce::Justification::centred, false);
+        g.setFont (fonts.regularF (8.5f * s));
+        g.drawText ("MOMENT.",    juce::Rectangle<float> (L.colX[0] - 8.0f * s, L.readY + 30.0f * s, L.colW + 16.0f * s, 12.0f * s), juce::Justification::centred, false);
+        g.drawText ("SHORT-TERM", juce::Rectangle<float> (L.colX[1] - 8.0f * s, L.readY + 30.0f * s, L.colW + 16.0f * s, 12.0f * s), juce::Justification::centred, false);
 
-        g.setColour (colour::muted);
-        g.setFont (fonts.regularF (10.0f));
-        g.drawText ("INTEGRATED", juce::Rectangle<float> (20.0f, 346.0f, 80.0f, 24.0f), juce::Justification::centredLeft, false);
+        const float y = L.intY, h = 30.0f * s, x0 = L.colX[0];
+        g.setFont (fonts.regularF (9.0f * s));
+        g.drawText ("INT", juce::Rectangle<float> (x0, y, 26.0f * s, h), juce::Justification::centredLeft, false);
         const bool none = integratedShown < -69.0f;
-        g.setFont (fonts.mediumF (19.0f));
+        g.setFont (fonts.mediumF (18.0f * s));
         g.setColour (colour::orangeHi);
         g.drawText (none ? juce::String (juce::CharPointer_UTF8 ("\xe2\x80\x94")) : minusText (integratedShown, 1),
-                    juce::Rectangle<float> (100.0f, 346.0f, 66.0f, 24.0f), juce::Justification::centredRight, false);
-        g.setColour (colour::muted);
-        g.setFont (fonts.regularF (10.0f));
-        g.drawText ("LUFS", juce::Rectangle<float> (170.0f, 346.0f, 34.0f, 24.0f), juce::Justification::centredLeft, false);
-        drawPill (g, resetRect(), "reset", false, hover == 10, fonts.regularF (11.0f));
+                    juce::Rectangle<float> (x0 + 24.0f * s, y, L.reset.getX() - x0 - 30.0f * s, h), juce::Justification::centred, false);
+        drawPill (g, L.reset, "reset", false, hover == 10, fonts.regularF (10.0f * s));
     }
 }
 

@@ -83,9 +83,17 @@ private:
             view->setSize ((int) bw, (int) bh);
             setContentOwned (view.release(), true);
             setResizable (true, true);
-            setResizeLimits ((int) (bw * minScale (k)), (int) (bh * minScale (k)), 8000, 8000);
-            if (auto* c = getConstrainer())
-                c->setFixedAspectRatio ((double) bw / (double) bh);
+            if (k == plasma)
+            {
+                // free shape: tall and thin on the side of a screen, or short and wide
+                setResizeLimits (110, 200, 8000, 8000);
+            }
+            else
+            {
+                setResizeLimits ((int) (bw * minScale (k)), (int) (bh * minScale (k)), 8000, 8000);
+                if (auto* c = getConstrainer())
+                    c->setFixedAspectRatio ((double) bw / (double) bh);
+            }
             updateTitle();
         }
 
@@ -125,7 +133,7 @@ private:
         {
             // first opening: Dials on top, Plasma on its right, Phase below Plasma
             if (k == dials)       b = { area.getX() + 60, area.getY() + 60, 820, 245 };
-            else if (k == plasma) b = { area.getX() + 900, area.getY() + 60, 280, 390 };
+            else if (k == plasma) b = { area.getX() + 900, area.getY() + 60, 200, 520 };
             else                  b = { area.getX() + 1200, area.getY() + 60, 300, 375 };
         }
         // never lost off-screen (a screen was unplugged since)

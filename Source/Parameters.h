@@ -24,7 +24,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
         juce::AudioParameterFloatAttributes().withLabel ("dBFS")
             .withStringFromValueFunction ([] (float v, int) { return juce::String (v, 1) + " dBFS"; })));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { id::mode, 1 }, "Plasma Mode", modeNames(), (int) vu));
+        juce::ParameterID { id::mode, 1 }, "Plasma Mode", modeNames(), (int) peak));   // Peak by default (04/12)
     return layout;
 }
 

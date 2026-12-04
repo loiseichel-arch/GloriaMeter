@@ -8,7 +8,7 @@ Contrairement aux autres plugins Planet Gloria (papier écru dessiné à la main
 
 La fenêtre du plugin reste petite : le logo, trois boutons **Dials**, **Plasma** et **Phase** qui ouvrent ou ferment chacun **sa propre fenêtre**, la **vis de calibration** et « keep meters on top ».
 
-- Chaque fenêtre se place et se **redimensionne indépendamment** (jusqu'à très grand) ; son contenu garde ses proportions. Tout est dessiné en vectoriel : net à toutes les tailles.
+- Chaque fenêtre se place et se **redimensionne indépendamment** (jusqu'à très grand). Dials et Phase gardent leurs proportions ; Plasma prend n'importe quelle forme. Tout est dessiné en vectoriel : net à toutes les tailles.
 - Les fenêtres appartiennent au plugin, pas à sa fenêtre : **fermer la fenêtre du plugin les laisse ouvertes**.
 - Leur place, leur taille et lesquelles sont ouvertes sont **enregistrées dans la session** et reviennent à l'ouverture de la fenêtre du plugin. La première fois : Dials et Plasma.
 - **keep meters on top** : les fenêtres restent au-dessus des autres (activé par défaut).
@@ -16,7 +16,7 @@ La fenêtre du plugin reste petite : le logo, trois boutons **Dials**, **Plasma*
 
 ## Dials
 
-Deux VU-mètres à aiguille (gauche, droite), le cadran du fond d'écran tel quel. Balistique VU (IEC 60268-17) : l'aiguille atteint 99 % en 300 ms puis dépasse d'environ 1 %. Elle lit la moyenne redressée du signal, comme un vrai VU.
+Deux VU-mètres à aiguille (gauche, droite), le cadran du fond d'écran, avec des graduations et des valeurs nettement plus contrastées (encre presque noire, traits plus épais, éclairage derrière l'échelle). Balistique VU (IEC 60268-17) : l'aiguille atteint 99 % en 300 ms puis dépasse d'environ 1 %. Elle lit la moyenne redressée du signal, comme un vrai VU.
 
 ## Calibration
 
@@ -24,7 +24,7 @@ Une seule vis pour tous les mètres : le niveau (crête d'un sinus, en dBFS) qui
 
 ## Plasma
 
-Deux colonnes de 48 segments orange, rouges en haut de l'échelle. Modes :
+Deux colonnes de segments orange, rouges en haut de l'échelle. **Sa fenêtre prend n'importe quelle forme** : on l'étire en hauteur et on la réduit en largeur (fine, sur le côté d'un écran), ou l'inverse ; les colonnes prennent toute la hauteur, avec d'autant plus de segments qu'elles sont hautes. Quand la fenêtre est étroite, les quatre boutons de mode deviennent un seul bouton qui ouvre un menu. **Peak par défaut.** Modes :
 
 - **Peak** : crête des échantillons (dBFS), redescend de 20 dB/s.
 - **RMS** : moyenne quadratique sur 300 ms (dBFS).
